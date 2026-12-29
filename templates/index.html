@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Student Performance Predictor</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>Student Performance Predictor</h1>
+
+        <p>Enter student details to predict the exam score.</p>
+
+        <form action="/predict" method="POST">
+
+            <label>Hours Studied</label>
+            <input type="number" name="Hours_Studied" required>
+
+            <label>Attendance (%)</label>
+            <input type="number" name="Attendance" required>
+
+            <label>Previous Scores</label>
+            <input type="number" name="Previous_Scores" required>
+
+            <label>Sleep Hours</label>
+            <input type="number" name="Sleep_Hours" required>
+
+            <label>Tutoring Sessions</label>
+            <input type="number" name="Tutoring_Sessions" required>
+
+            <label>Physical Activity</label>
+            <input type="number" name="Physical_Activity" required>
+
+            <button type="submit">Predict Exam Score</button>
+
+        </form>
+
+        {% if prediction is not none %}
+            <h2>Predicted Exam Score: {{ prediction }}</h2>
+        {% endif %}
+
+    </div>
+
+</body>
+
+</html>

@@ -1,311 +1,218 @@
-
-# ============================================================
+# =====================================================
 # STUDENT PERFORMANCE PREDICTOR
-# Machine Learning Project using Decision Tree Regression
-# ============================================================
+# Day 1 + Day 2 + Day 3 + Day 4
+# =====================================================
 
 
-# ------------------------------------------------------------
-# 1. IMPORT REQUIRED LIBRARIES
-# ------------------------------------------------------------
+# -----------------------------------------------------
+# 1. IMPORT LIBRARIES
+# -----------------------------------------------------
 
 import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import joblib
 
-from sklearn.model_selection import train_test_split
-
-from sklearn.tree import DecisionTreeRegressor
-
-from sklearn.compose import ColumnTransformer
-
-from sklearn.preprocessing import OrdinalEncoder, OneHotEncoder
-
-from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split, GridSearchCV
 
 from sklearn.pipeline import Pipeline
 
+from sklearn.impute import SimpleImputer
+
+from sklearn.tree import DecisionTreeRegressor
+
 from sklearn.metrics import (
+    r2_score,
     mean_absolute_error,
-    mean_squared_error,
-    r2_score
+    mean_squared_error
 )
 
 
-# ------------------------------------------------------------
-# 2. LOAD THE DATASET
-# ------------------------------------------------------------
-
-# Read the CSV file using Pandas
+# -----------------------------------------------------
+# 2. LOAD DATASET
+# -----------------------------------------------------
 
 data = pd.read_csv("dataset.csv")
 
-print("\n===== DATASET INFORMATION =====")
+print("\nDATASET INFORMATION")
 
-# Display the first five records
+print("Shape:", data.shape)
 
+print("\nFirst Five Rows:")
 print(data.head())
 
-# Display the number of rows and columns
 
-print("\nDataset Shape:", data.shape)
+# -----------------------------------------------------
+# 3. SELECT SIX FEATURES
+# -----------------------------------------------------
 
-# Display column names
-
-print("\nDataset Columns:")
-print(data.columns)
-
-
-# ------------------------------------------------------------
-# 3. SEPARATE FEATURES AND TARGET
-# ------------------------------------------------------------
-
-# X contains all input features (student information)
-
-X = data.drop("Exam_Score", axis=1)
-
-# y contains the target we want to predict
-
-y = data["Exam_Score"]
-
-print("\n===== FEATURES AND TARGET =====")
-
-print("X Shape:", X.shape)
-print("y Shape:", y.shape)
-
-
-# ------------------------------------------------------------
-# 4. IDENTIFY DIFFERENT TYPES OF FEATURES
-# ------------------------------------------------------------
-
-# Numerical columns
-# These columns contain numerical values.
-
-numerical_columns = [
+selected_features = [
     'Hours_Studied',
     'Attendance',
-    'Sleep_Hours',
     'Previous_Scores',
+    'Sleep_Hours',
     'Tutoring_Sessions',
     'Physical_Activity'
 ]
 
+# X contains only our six input features
+X = data[selected_features]
 
-# Ordinal categorical columns
-# These categories have a meaningful order.
-
-ordinal_columns = [
-    'Parental_Involvement',
-    'Access_to_Resources',
-    'Motivation_Level',
-    'Family_Income',
-    'Teacher_Quality',
-    'Parental_Education_Level',
-    'Distance_from_Home'
-]
+# y contains the target variable
+y = data['Exam_Score']
 
 
-# Nominal categorical columns
-# These categories do not have a meaningful order.
+print("\nSELECTED FEATURES:")
+print(selected_features)
 
-nominal_columns = [
-    'Extracurricular_Activities',
-    'Internet_Access',
-    'School_Type',
-    'Peer_Influence',
-    'Learning_Disabilities',
-    'Gender'
-]
+print("\nInput Shape:", X.shape)
+
+print("Target Shape:", y.shape)
 
 
-# ------------------------------------------------------------
-# 5. SPLIT THE DATASET INTO TRAINING AND TESTING DATA
-# ------------------------------------------------------------
+# -----------------------------------------------------
+# 4. CHECK MISSING VALUES
+# -----------------------------------------------------
 
-# 80% of data is used for training.
-# 20% of data is used for testing.
+print("\nMISSING VALUES:")
+
+print(X.isnull().sum())
+
+
+# -----------------------------------------------------
+# 5. SPLIT DATASET
+# -----------------------------------------------------
 
 X_train, X_test, y_train, y_test = train_test_split(
+
     X,
     y,
+
     test_size=0.2,
+
     random_state=42
+
 )
 
-print("\n===== DATASET SPLITTING =====")
+print("\nTRAINING DATA:", X_train.shape)
 
-print("Training Features:", X_train.shape)
-print("Testing Features:", X_test.shape)
-
-print("Training Target:", y_train.shape)
-print("Testing Target:", y_test.shape)
+print("TESTING DATA:", X_test.shape)
 
 
-# ------------------------------------------------------------
-# 6. NUMERICAL PREPROCESSING PIPELINE
-# ------------------------------------------------------------
+# -----------------------------------------------------
+# 6. PREPROCESSING PIPELINE
+# -----------------------------------------------------
 
-# Missing numerical values are replaced with the median.
+numerical_pipeline = Pipeline([
 
-numerical_pipeline = Pipeline(steps=[
     ('imputer', SimpleImputer(strategy='median'))
+
 ])
 
 
-# ------------------------------------------------------------
-# 7. ORDINAL CATEGORICAL PREPROCESSING PIPELINE
-# ------------------------------------------------------------
+# -----------------------------------------------------
+# 7. COMPLETE ML PIPELINE
+# -----------------------------------------------------
 
-# First, missing values are filled using the most frequent value.
-# Then, categories are converted into ordered numerical values.
+baseline_model = Pipeline([
 
-ordinal_pipeline = Pipeline(steps=[
+    ('preprocessor', numerical_pipeline),
 
-    ('imputer', SimpleImputer(strategy='most_frequent')),
-
-    ('encoder', OrdinalEncoder(
-        categories=[
-
-            ['Low', 'Medium', 'High'],
-
-            ['Low', 'Medium', 'High'],
-
-            ['Low', 'Medium', 'High'],
-
-            ['Low', 'Medium', 'High'],
-
-            ['Low', 'Medium', 'High'],
-
-            ['High School', 'College', 'Postgraduate'],
-
-            ['Near', 'Moderate', 'Far']
-
-        ],
-        handle_unknown='use_encoded_value',
-        unknown_value=-1
+    ('regressor', DecisionTreeRegressor(
+        random_state=42
     ))
 
 ])
 
 
-# ------------------------------------------------------------
-# 8. NOMINAL CATEGORICAL PREPROCESSING PIPELINE
-# ------------------------------------------------------------
+# -----------------------------------------------------
+# 8. HYPERPARAMETER TUNING
+# -----------------------------------------------------
 
-# First, missing values are filled using the most frequent value.
-# Then, One-Hot Encoding converts categories into binary columns.
+param_grid = {
 
-nominal_pipeline = Pipeline(steps=[
+    'regressor__max_depth': [3, 5, 7, 10, 15],
 
-    ('imputer', SimpleImputer(strategy='most_frequent')),
+    'regressor__min_samples_split': [2, 5, 10],
 
-    ('encoder', OneHotEncoder(handle_unknown='ignore'))
+    'regressor__min_samples_leaf': [1, 2, 4],
 
-])
+  'regressor__criterion': [
+    'squared_error',
+    'absolute_error'
+]
 
-
-# ------------------------------------------------------------
-# 9. COMBINE ALL PREPROCESSING PIPELINES
-# ------------------------------------------------------------
-
-# ColumnTransformer applies the correct preprocessing
-# pipeline to the corresponding columns.
-
-preprocessor = ColumnTransformer(transformers=[
-
-    ('num', numerical_pipeline, numerical_columns),
-
-    ('ord', ordinal_pipeline, ordinal_columns),
-
-    ('nom', nominal_pipeline, nominal_columns)
-
-])
+}
 
 
-# ------------------------------------------------------------
-# 10. CREATE THE COMPLETE MACHINE LEARNING PIPELINE
-# ------------------------------------------------------------
+# -----------------------------------------------------
+# 9. GRID SEARCH CV
+# -----------------------------------------------------
+grid_search = GridSearchCV(
 
-# This pipeline connects preprocessing and model training.
+    estimator=baseline_model,
 
-model_pipeline = Pipeline(steps=[
+    param_grid=param_grid,
 
-    ('preprocessing', preprocessor),
+    cv=5,
 
-    ('regressor', DecisionTreeRegressor(max_depth=15,random_state=42))
+    scoring='r2',
 
-])
+    n_jobs=1,
 
+    verbose=1
 
-# ------------------------------------------------------------
-# 11. TRAIN THE MODEL
-# ------------------------------------------------------------
-
-# fit() learns preprocessing rules from training data
-# and trains the Decision Tree model.
-
-model_pipeline.fit(X_train, y_train)
-
-print("\n===== MODEL TRAINING =====")
-
-print("Model training completed successfully!")
+)
 
 
-# ------------------------------------------------------------
-# 12. MAKE PREDICTIONS
-# ------------------------------------------------------------
-
-# The trained model predicts exam scores
-# using previously unseen testing data.
-
-y_pred = model_pipeline.predict(X_test)
-
-print("\n===== PREDICTIONS =====")
-
-print(y_pred[:10])
+print("\nSTARTING HYPERPARAMETER TUNING...")
 
 
-# ------------------------------------------------------------
-# 13. COMPARE ACTUAL AND PREDICTED SCORES
-# ------------------------------------------------------------
-
-comparison = pd.DataFrame({
-
-    'Actual Score': y_test.values[:10],
-
-    'Predicted Score': y_pred[:10]
-
-})
-
-print("\n===== ACTUAL VS PREDICTED =====")
-
-print(comparison)
+grid_search.fit(X_train, y_train)
 
 
-# ------------------------------------------------------------
-# 14. EVALUATE THE MODEL
-# ------------------------------------------------------------
+# -----------------------------------------------------
+# 10. DISPLAY BEST MODEL INFORMATION
+# -----------------------------------------------------
 
-# MAE: Average absolute prediction error.
+print("\nBEST PARAMETERS:")
 
-mae = mean_absolute_error(y_test, y_pred)
-
-
-# MSE: Average squared prediction error.
-
-mse = mean_squared_error(y_test, y_pred)
+print(grid_search.best_params_)
 
 
-# RMSE: Square root of MSE.
+print("\nBEST CROSS VALIDATION SCORE:")
 
-rmse = mse ** 0.5
+print(grid_search.best_score_)
 
 
-# R2: Measures how well the model explains
-# variations in exam scores.
+# Store the best trained pipeline
+
+best_model = grid_search.best_estimator_
+
+
+# -----------------------------------------------------
+# 11. MODEL EVALUATION
+# -----------------------------------------------------
+
+# Predict using testing data
+
+y_pred = best_model.predict(X_test)
+
+
+# Calculate evaluation metrics
 
 r2 = r2_score(y_test, y_pred)
 
+mae = mean_absolute_error(y_test, y_pred)
 
-print("\n===== MODEL EVALUATION =====")
+mse = mean_squared_error(y_test, y_pred)
+
+rmse = np.sqrt(mse)
+
+
+print("\nMODEL EVALUATION RESULTS")
+
+print("R2 Score:", r2)
 
 print("MAE:", mae)
 
@@ -313,34 +220,158 @@ print("MSE:", mse)
 
 print("RMSE:", rmse)
 
-print("R2 Score:", r2)
 
+# -----------------------------------------------------
+# 12. CHECK OVERFITTING
+# -----------------------------------------------------
 
-# ------------------------------------------------------------
-# 15. CHECK FOR OVERFITTING
-# ------------------------------------------------------------
+train_pred = best_model.predict(X_train)
 
-# Generate predictions using training data.
-
-train_predictions = model_pipeline.predict(X_train)
-
-
-# Calculate training and testing R2 scores.
-
-train_r2 = r2_score(y_train, train_predictions)
+train_r2 = r2_score(y_train, train_pred)
 
 test_r2 = r2_score(y_test, y_pred)
 
 
-print("\n===== OVERFITTING CHECK =====")
+print("\nOVERFITTING CHECK")
 
 print("Training R2:", train_r2)
 
 print("Testing R2:", test_r2)
 
 
-# ------------------------------------------------------------
-# END OF DAY 2 BASELINE MODEL
-# ------------------------------------------------------------
+# -----------------------------------------------------
+# 13. FEATURE IMPORTANCE
+# -----------------------------------------------------
 
-print("\n===== PROJECT EXECUTION COMPLETED =====")
+# Access Decision Tree inside Pipeline
+
+tree_model = best_model.named_steps['regressor']
+
+
+# Extract feature importance values
+
+importance = tree_model.feature_importances_
+
+
+# Create DataFrame
+
+importance_df = pd.DataFrame({
+
+    'Feature': selected_features,
+
+    'Importance': importance
+
+})
+
+
+# Sort by importance
+
+importance_df = importance_df.sort_values(
+
+    by='Importance',
+
+    ascending=False
+
+)
+
+
+print("\nFEATURE IMPORTANCE")
+
+print(importance_df)
+
+
+# -----------------------------------------------------
+# 14. VISUALIZE FEATURE IMPORTANCE
+# -----------------------------------------------------
+
+plt.figure(figsize=(10, 6))
+
+
+plt.barh(
+
+    importance_df['Feature'],
+
+    importance_df['Importance']
+
+)
+
+
+plt.ylabel("Importance")
+
+plt.xlabel("Features")
+
+plt.title("Student Performance - Feature Importance")
+
+
+plt.gca().invert_yaxis()
+
+
+plt.tight_layout()
+
+plt.show()
+
+
+# -----------------------------------------------------
+# 15. SAVE TRAINED MODEL
+# -----------------------------------------------------
+
+joblib.dump(best_model, "student_model.pkl")
+
+joblib.dump(selected_features, "selected_features.pkl")
+
+
+print("\nMODEL SAVED SUCCESSFULLY!")
+
+
+# -----------------------------------------------------
+# 16. LOAD SAVED MODEL
+# -----------------------------------------------------
+
+loaded_model = joblib.load("student_model.pkl")
+
+
+print("\nSAVED MODEL LOADED SUCCESSFULLY!")
+
+
+# -----------------------------------------------------
+# 17. TEST SAVED MODEL
+# -----------------------------------------------------
+
+# Take one student from testing dataset
+
+sample_student = X_test.iloc[[0]]
+
+
+# Predict using loaded model
+
+prediction = loaded_model.predict(sample_student)
+
+
+print("\nSAMPLE STUDENT INFORMATION:")
+
+print(sample_student)
+
+
+print("\nPREDICTED EXAM SCORE:")
+
+print(prediction[0])
+
+
+print("\nACTUAL EXAM SCORE:")
+
+print(y_test.iloc[0])
+
+
+# -----------------------------------------------------
+# END OF PROJECT CODE
+# -----------------------------------------------------
+
+
+
+# SAVE TRAINED MODEL
+joblib.dump(best_model, "student_model.pkl")
+
+# SAVE SELECTED FEATURES
+joblib.dump(selected_features, "selected_features.pkl")
+
+print("Model and features saved successfully!")
